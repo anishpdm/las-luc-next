@@ -4,6 +4,8 @@ import type { NavItem } from "@/components/ui/Sidebar";
 
 const nav: NavItem[] = [
   { href: "/admin-staff/dashboard", label: "Dashboard", icon: "dashboard" },
+  { href: "/admin-staff/materials", label: "Materials", icon: "task" },
+  { href: "/admin-staff/evaluate", label: "Evaluate Tasks", icon: "log" },
 ];
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
