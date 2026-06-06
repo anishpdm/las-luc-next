@@ -140,7 +140,8 @@ same validation, and preserve the `{ status, data }` responses.
 | **Admin → Colleges** (list / create / edit / soft-delete) | ✅ proven slice |
 | **Admin → Batches** (CRUD + registration toggle) | ✅ |
 | **Admin → Sessions** (batch-scoped CRUD + cancel + attendance seeding) | ✅ |
-| Admin → other modules (staff, tasks, students, trainers, refunds, notifications, logs) | ⏳ stubbed (`ComingSoon`) |
+| **Admin → Tasks** (session-scoped CRUD) | ✅ |
+| Admin → other modules (staff, students, trainers, refunds, notifications, logs) | ⏳ stubbed (`ComingSoon`) |
 | Admin Staff / College Staff / Student portals | ⏳ login + guarded dashboard stubs |
 | Integrations: S3→Supabase Storage, SendGrid email, Firebase push, WhatsApp, Razorpay/PDF | ⏳ to port |
 
