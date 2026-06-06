@@ -149,7 +149,8 @@ same validation, and preserve the `{ status, data }` responses.
 | **Admin → Activity Logs** (admin-staff / college-staff / student) | ✅ |
 | **Admin → Refunds** (approve → initiate workflow + reject + successful list) | ✅ |
 | **Admin portal — COMPLETE** | ✅ |
-| Admin Staff / College Staff / Student portals | ⏳ login + guarded dashboard stubs |
+| **College Staff portal** (dashboard, batches, students, verify, sessions) | ✅ |
+| Admin Staff / Student portals | ⏳ login + guarded dashboard stubs |
 | Integrations: S3→Supabase Storage, SendGrid email, Firebase push, WhatsApp, Razorpay/PDF | ⏳ to port |
 
 ### How to port the next module (the repeatable pattern)
