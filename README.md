@@ -1,0 +1,164 @@
+# LMS Portal — Next.js + Supabase + Tailwind
+
+A migration of the legacy **React (CRA) + Node/Express + MySQL** LMS to a single
+**Next.js (App Router) + Supabase (Postgres/Auth/Storage) + Tailwind** codebase.
+
+- Business logic is ported faithfully from the old Express controllers into
+  Next.js **Route Handlers** (the `{ status, data }` response envelope is kept).
+- Authentication is migrated to **Supabase Auth** with a `lms.profiles` table
+  mapping each user to one of the legacy roles: `admin`, `admin_staff`,
+  `college_staff`, `student`, `trainer`.
+- The UI is rebuilt from scratch with a modern Tailwind design system.
+
+---
+
+## 1. Prerequisites
+
+- Node.js 18.18+
+- A Supabase project (free tier is fine) — or the Supabase CLI for local dev.
+
+## 2. Install & configure
+
+```bash
+npm install
+cp .env.local.example .env.local   # then fill in your Supabase keys
+```
+
+`.env.local` keys:
+
+| Key | Where to find it |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Settings → API → Project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Settings → API → `anon` public key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Settings → API → `service_role` key (server only!) |
+
+## 3. Create the database schema
+
+Run the migrations (in order) in the Supabase **SQL Editor**, or via the CLI:
+
+```bash
+# Supabase SQL editor: paste each file
+supabase/migrations/0001_schema.sql      # 32 tables (lms schema)
+supabase/migrations/0002_auth_rls.sql    # profiles, roles, RLS, triggers
+```
+
+> The app lives in the **`lms`** Postgres schema. Expose it to the API:
+> Supabase → Settings → API → **Exposed schemas** → add `lms`.
+
+## 4. Import the legacy data (optional)
+
+The original data lives in `lmsdb.sql` (MySQL). Two ways to bring it across:
+
+**A. pgloader (recommended)** — converts types automatically:
+
+```bash
+# 1) load the MySQL dump into a local MySQL, then:
+pgloader mysql://user:pass@localhost/lmsdb \
+         postgresql://postgres:pass@db.<ref>.supabase.co/postgres
+```
+
+**B. CSV per table** — `mysqldump --tab` or export each table to CSV and use the
+Supabase Table Editor import. After importing with explicit ids, reset the
+identity sequences:
+
+```sql
+select setval(pg_get_serial_sequence('lms.college','id'),
+              (select max(id) from lms.college));
+-- repeat per table
+```
+
+> Legacy passwords (`bcrypt`) are **not** reused — auth moved to Supabase Auth.
+> Create auth users for existing people via `auth.admin.createUser` (see step 5),
+> setting `user_metadata.role` and `user_metadata.ref_id` to their domain row id.
+
+## 5. Seed an admin login
+
+```bash
+SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL \
+SUPABASE_SERVICE_ROLE_KEY=$SUPABASE_SERVICE_ROLE_KEY \
+ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD='Str0ng!Pass' \
+node supabase/seed/create-admin.mjs
+```
+
+## 6. Run
+
+```bash
+npm run dev      # http://localhost:3000
+```
+
+Sign in at `/admin/login` with the seeded credentials.
+
+---
+
+## Architecture
+
+```
+src/
+  app/
+    page.tsx                     # portal picker (4 roles)
+    (admin|admin-staff|college-staff|student)/
+      login/  layout.tsx  dashboard/   # role portals (guarded by requireRole)
+    admin/colleges/                    # ✅ fully ported vertical slice
+    api/lms/colleges/                  # ported Express endpoints → route handlers
+  components/
+    ui/        # Tailwind design system: AppShell, Sidebar, Topbar, DataTable…
+    admin/     # admin feature components
+    auth/      # LoginCard (Supabase Auth)
+  lib/
+    supabase/  # client (browser), server (RLS), admin (service role)
+    auth.ts    # getProfile / requireRole
+    validate.ts# validators ported 1:1 from data.validate.js
+    api.ts     # { status, data } envelope + audit log helpers
+supabase/
+  migrations/  # 0001 schema, 0002 auth+rls
+  seed/        # create-admin.mjs
+```
+
+### Auth & roles
+
+Supabase Auth holds credentials. On signup the `on_auth_user_created` trigger
+writes a `lms.profiles` row using `user_metadata.role` / `ref_id`. Each portal’s
+`LoginCard` verifies the signed-in user’s role matches the portal.
+
+### Business logic = Route Handlers
+
+Each legacy `*.controller.js` export becomes a route handler under
+`src/app/api/lms/**`. They run with the **service-role** Supabase client
+(bypassing RLS, like the old Express app talking straight to MySQL), keep the
+same validation, and preserve the `{ status, data }` responses.
+
+---
+
+## Migration status
+
+| Area | Status |
+| --- | --- |
+| DB schema (32 tables) → Postgres | ✅ `0001_schema.sql` |
+| Auth + roles + RLS | ✅ `0002_auth_rls.sql` |
+| Design system / shared UI | ✅ |
+| 4-role portal scaffolding + guarded routes | ✅ |
+| **Admin → Colleges** (list / create / edit / soft-delete) | ✅ proven slice |
+| Admin → other modules (staff, batches, sessions, tasks, students, trainers, refunds, notifications, logs) | ⏳ stubbed (`ComingSoon`) |
+| Admin Staff / College Staff / Student portals | ⏳ login + guarded dashboard stubs |
+| Integrations: S3→Supabase Storage, SendGrid email, Firebase push, WhatsApp, Razorpay/PDF | ⏳ to port |
+
+### How to port the next module (the repeatable pattern)
+
+1. **Route handlers** in `src/app/api/lms/<entity>/` — copy the validation +
+   logic from the matching `app/controllers/<entity>.controller.js`, swapping the
+   `db.query(...)` calls for the service-role Supabase client. Keep statuses.
+2. **List page** (server component) reads via the admin client and renders a
+   `DataTable` (see `admin/colleges/page.tsx` + `CollegesTable.tsx`).
+3. **Form** client component posting to the handlers (see `CollegeForm.tsx`).
+4. Add the nav item (already present in `admin/layout.tsx`) and delete the stub.
+
+### Integration notes
+
+- **File uploads**: legacy used multer→S3. Replace with Supabase Storage
+  (`supabase.storage.from('uploads').upload(...)`); store the public URL in the
+  same `*Image` / `uploadFile` columns. `next.config.mjs` already allow-lists
+  `*.supabase.co` and `*.amazonaws.com` for `next/image`.
+- **Email**: the old SendGrid/Nodemailer calls are marked `TODO(email)` in the
+  handlers — wire up your provider in `src/lib/` and call from the handler.
+- **Push / WhatsApp / payments**: port as additional route handlers + a small
+  server lib; they are independent of the UI rebuild.
