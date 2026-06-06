@@ -45,31 +45,43 @@ supabase/migrations/0002_auth_rls.sql    # profiles, roles, RLS, triggers
 > The app lives in the **`lms`** Postgres schema. Expose it to the API:
 > Supabase → Settings → API → **Exposed schemas** → add `lms`.
 
-## 4. Import the legacy data (optional)
+## 4. Import the legacy data
 
-The original data lives in `lmsdb.sql` (MySQL). Two ways to bring it across:
-
-**A. pgloader (recommended)** — converts types automatically:
+The original data lives in `lmsdb.sql` (MySQL). It has already been converted to
+a Postgres data file by `supabase/convert_data.py`:
 
 ```bash
-# 1) load the MySQL dump into a local MySQL, then:
-pgloader mysql://user:pass@localhost/lmsdb \
-         postgresql://postgres:pass@db.<ref>.supabase.co/postgres
+# (re)generate if the dump changes:
+python3 supabase/convert_data.py /path/to/lmsdb.sql   # -> migrations/0003_data.sql
 ```
 
-**B. CSV per table** — `mysqldump --tab` or export each table to CSV and use the
-Supabase Table Editor import. After importing with explicit ids, reset the
-identity sequences:
+Load it **after** `0001_schema.sql` (run `0002_auth_rls.sql` too). Easiest via psql:
 
-```sql
-select setval(pg_get_serial_sequence('lms.college','id'),
-              (select max(id) from lms.college));
--- repeat per table
+```bash
+psql "postgresql://postgres:<pwd>@db.<ref>.supabase.co:5432/postgres" \
+  -f supabase/migrations/0003_data.sql
 ```
 
-> Legacy passwords (`bcrypt`) are **not** reused — auth moved to Supabase Auth.
-> Create auth users for existing people via `auth.admin.createUser` (see step 5),
-> setting `user_metadata.role` and `user_metadata.ref_id` to their domain row id.
+It covers all 31 data tables (positional inserts, `standard_conforming_strings
+= off` so MySQL escapes load verbatim) and resets every identity sequence at the
+end. There are no FK constraints, so insert order is irrelevant.
+
+### Provision logins for migrated users
+
+Legacy `bcrypt` passwords are **not** reused — Supabase Auth manages its own
+hashing. After the data import, create auth accounts for everyone:
+
+```bash
+SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL \
+SUPABASE_SERVICE_ROLE_KEY=$SUPABASE_SERVICE_ROLE_KEY \
+DEFAULT_PASSWORD='Change@123' \
+node supabase/seed/provision-auth.mjs
+```
+
+This walks `admin`, `admin_staff`, `college_staff`, `student`, `trainersinfo`,
+creates a Supabase Auth user for each (role + `ref_id` in metadata, so the
+trigger builds the `profiles` row), and sets one temporary password. Users then
+sign in and reset it via "forgot password".
 
 ## 5. Seed an admin login
 
@@ -150,7 +162,11 @@ same validation, and preserve the `{ status, data }` responses.
 | **Admin → Refunds** (approve → initiate workflow + reject + successful list) | ✅ |
 | **Admin portal — COMPLETE** | ✅ |
 | **College Staff portal** (dashboard, batches, students, verify, sessions) | ✅ |
-| Admin Staff / Student portals | ⏳ login + guarded dashboard stubs |
+| **Admin Staff portal** (materials CRUD + task evaluation) | ✅ |
+| **Student portal** (sessions, tasks+submit, materials, attendance, refund, profile) | ✅ |
+| **Legacy MySQL data → Postgres** (`0003_data.sql`) | ✅ |
+| **Auth provisioning for migrated users** (`provision-auth.mjs`) | ✅ |
+| **All four role portals — COMPLETE** | ✅ |
 | Integrations: S3→Supabase Storage, SendGrid email, Firebase push, WhatsApp, Razorpay/PDF | ⏳ to port |
 
 ### How to port the next module (the repeatable pattern)
