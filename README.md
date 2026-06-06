@@ -138,7 +138,8 @@ same validation, and preserve the `{ status, data }` responses.
 | Design system / shared UI | ✅ |
 | 4-role portal scaffolding + guarded routes | ✅ |
 | **Admin → Colleges** (list / create / edit / soft-delete) | ✅ proven slice |
-| Admin → other modules (staff, batches, sessions, tasks, students, trainers, refunds, notifications, logs) | ⏳ stubbed (`ComingSoon`) |
+| **Admin → Batches** (CRUD + registration toggle) | ✅ |
+| Admin → other modules (staff, sessions, tasks, students, trainers, refunds, notifications, logs) | ⏳ stubbed (`ComingSoon`) |
 | Admin Staff / College Staff / Student portals | ⏳ login + guarded dashboard stubs |
 | Integrations: S3→Supabase Storage, SendGrid email, Firebase push, WhatsApp, Razorpay/PDF | ⏳ to port |
 
