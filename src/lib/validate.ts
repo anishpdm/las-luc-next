@@ -73,6 +73,33 @@ export function isDateGreaterThanToday(date: string): ValidationResult {
   };
 }
 
+export function isDateGreaterThanOrEqualToToday(date: string): ValidationResult {
+  const input = new Date(date);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return { isValid: input >= today, message: "Date must be today or later." };
+}
+
+export function isValidTime(time: string): ValidationResult {
+  return {
+    isValid: /^(0[0-9]|1[0-9]|2[0-3]):[0-5][0-9]$/.test(time),
+    message: "Time must be in the 24-hour format HH:MM",
+  };
+}
+
+export function isTimeGreaterThanOrEqualToCurrentIfToday(
+  date: string,
+  time: string,
+): ValidationResult {
+  const inputDateTime = new Date(`${date}T${time}`);
+  const now = new Date();
+  const isToday = inputDateTime.toDateString() === now.toDateString();
+  return {
+    isValid: !isToday || inputDateTime >= now,
+    message: "Time must be later than the current time for today.",
+  };
+}
+
 export function isLaterDate(selectedDate: string, previousDate: string): ValidationResult {
   return {
     isValid: selectedDate > previousDate,
