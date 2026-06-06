@@ -55,6 +55,31 @@ export function isValidAadhar(aadhar: string): ValidationResult {
   return { isValid: /^\d{12}$/.test(aadhar), message: "Invalid Aadhar Number" };
 }
 
+export function isValidAmount(amount: unknown): ValidationResult {
+  return { isValid: Number(amount) > 0, message: "Value must be greater than zero" };
+}
+
+export function isValidDate(date: string): ValidationResult {
+  return {
+    isValid: /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[1-2][0-9]|3[0-1])$/.test(date),
+    message: "Date must be in the format YYYY-MM-DD",
+  };
+}
+
+export function isDateGreaterThanToday(date: string): ValidationResult {
+  return {
+    isValid: new Date(date) > new Date(),
+    message: "Date must be greater than today.",
+  };
+}
+
+export function isLaterDate(selectedDate: string, previousDate: string): ValidationResult {
+  return {
+    isValid: selectedDate > previousDate,
+    message: "Select a date greater than the previous date.",
+  };
+}
+
 export function isValidName(name: string): ValidationResult {
   return {
     isValid: /^[a-zA-Z\s]*$/.test(name),
