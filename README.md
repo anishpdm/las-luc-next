@@ -143,7 +143,9 @@ same validation, and preserve the `{ status, data }` responses.
 | **Admin → Tasks** (session-scoped CRUD) | ✅ |
 | **Admin → Trainers** (CRUD, bcrypt password) | ✅ |
 | **Admin → Students** (batch-scoped roster + community-manager toggle) | ✅ |
-| Admin → other modules (admin staff, college staff, refunds, notifications, logs) | ⏳ stubbed (`ComingSoon`) |
+| **Admin → Admin Staff** (CRUD + Supabase Auth account) | ✅ |
+| **Admin → College Staff** (CRUD + Supabase Auth account) | ✅ |
+| Admin → other modules (refunds, notifications, logs) | ⏳ stubbed (`ComingSoon`) |
 | Admin Staff / College Staff / Student portals | ⏳ login + guarded dashboard stubs |
 | Integrations: S3→Supabase Storage, SendGrid email, Firebase push, WhatsApp, Razorpay/PDF | ⏳ to port |
 

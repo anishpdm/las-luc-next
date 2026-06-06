@@ -52,7 +52,10 @@ export function isValidPassword(password: string): ValidationResult {
 }
 
 export function isValidAadhar(aadhar: string): ValidationResult {
-  return { isValid: /^\d{12}$/.test(aadhar), message: "Invalid Aadhar Number" };
+  return {
+    isValid: /^\d{12}$/.test(aadhar),
+    message: "Aadhar Number cannot be empty and must be of 12 digits",
+  };
 }
 
 export function isValidAmount(amount: unknown): ValidationResult {
